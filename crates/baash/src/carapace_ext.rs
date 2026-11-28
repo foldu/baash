@@ -39,6 +39,22 @@
 //! non-zero exit, invalid JSON, or an empty `values` array all mean "nothing to
 //! offer" and the caller falls through to the next source.
 //!
+//! # The per-command opt-out
+//!
+//! `BAASH_CARAPACE_SKIP` names commands whose slots the shell answers itself.
+//! The value is whitespace-separated names, matched the way carapace is asked
+//! for them ([`command_name`]: the basename, without a Windows `.exe`), and `*`
+//! means every command. It is read at Tab time, not once at startup, so an
+//! assignment made in a running shell (or a startup-file line) changes what the
+//! next Tab does.
+//!
+//! It exists because a complete answer is not always a useful one: carapace
+//! answers a slot it has no spec for with its `ActionFiles` fallback, and that
+//! file list then shadows a precise `complete -F` script for the same command
+//! (`just switch <TAB>` is the case that found it). The shell cannot tell an
+//! intentional file completion from that fallback, so the user says which
+//! commands to take out of carapace's hands instead of the shell guessing.
+//!
 //! # Why the wait is a polled state machine
 //!
 //! A completion is on the keystroke path and a dynamic action can take
@@ -377,6 +393,42 @@ pub fn command_name(word: &[u8]) -> Vec<u8> {
         }
     }
     name.to_vec()
+}
+
+/// Whether a `BAASH_CARAPACE_SKIP` value excludes `name`.
+///
+/// The value is a whitespace-separated list of command names; blanks between
+/// them (and leading or trailing ones) are not entries, and an empty value
+/// excludes nothing. `*` is the one wildcard and matches every command, which
+/// is how a shell asks for no carapace at all without a second switch. Every
+/// other match is exact: a completer is registered per command, so `just` must
+/// not also silence `justfile`.
+///
+/// `name` must be the name carapace itself would be asked about; callers reduce
+/// a typed word with [`command_name`], so `just`, `/usr/bin/just` and, on
+/// Windows, `JUST.EXE` all match the same entry.
+pub fn skips(list: &[u8], name: &[u8]) -> bool {
+    if name.is_empty() {
+        return false;
+    }
+    list.split(|byte| byte.is_ascii_whitespace())
+        .any(|entry| entry == b"*".as_slice() || same(entry, name))
+}
+
+/// Compare one skip entry with a command name.
+///
+/// Windows resolves command names case-insensitively, so the list does too:
+/// there both `Just` and `just` start the same completer. On a Unix host the
+/// name is the file's, where case is part of it.
+fn same(entry: &[u8], name: &[u8]) -> bool {
+    #[cfg(windows)]
+    {
+        entry.eq_ignore_ascii_case(name)
+    }
+    #[cfg(not(windows))]
+    {
+        entry == name
+    }
 }
 
 /// Build the argv and environment for one lookup.
@@ -728,6 +780,29 @@ mod tests {
         assert_eq!(invocation.argv[1], b"git");
         assert_eq!(invocation.argv[3], b"git");
         assert_eq!(invocation.argv[4], b"ch");
+    }
+
+    #[test]
+    fn the_skip_list_is_names_and_one_bare_star() {
+        assert!(skips(b"just", b"just"));
+        assert!(skips(b"  git\tjust\n", b"just"));
+        assert!(skips(b"*", b"anything"));
+        assert!(skips(b"git *", b"anything"));
+        assert!(!skips(b"", b"just"));
+        assert!(!skips(b" \t\n", b"just"));
+        assert!(!skips(b"just", b""));
+        // A completer is registered per command, so a near miss is a miss.
+        assert!(!skips(b"just", b"justfile"));
+        // And only the bare `*` is a wildcard: a partial pattern is a name.
+        assert!(!skips(b"ju*", b"just"));
+        assert!(!skips(b"*just", b"just"));
+    }
+
+    #[test]
+    fn the_skip_list_matches_the_name_carapace_is_asked_about() {
+        assert!(skips(b"just", &command_name(b"just")));
+        assert!(skips(b"just", &command_name(b"/usr/bin/just")));
+        assert!(!skips(b"just", &command_name(b"/usr/bin/justfile")));
     }
 
     #[test]

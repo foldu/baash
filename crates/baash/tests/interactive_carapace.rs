@@ -60,6 +60,7 @@ const SCRUBBED: &[&[u8]] = &[
     b"BAASH_BASH_COMPLETION",
     b"BAASH_EMBEDDED_BASH_COMPLETION",
     b"BAASH_NO_BASH_COMPLETION",
+    b"BAASH_CARAPACE_SKIP",
     b"LC_ALL",
     b"NO_COLOR",
     b"PWD",
@@ -451,6 +452,104 @@ fn falls_through(mode: &str) {
     session.line("complete -F _mycmd mycmd");
     session.send(b"mycmd \t");
     session.expect(b"FUNC-ONE", Duration::from_secs(10));
+
+    cleanup(&mut session, &home, &work);
+}
+
+/// `BAASH_CARAPACE_SKIP` hands one command back to the shell.
+///
+/// The fake would answer `mycmd` with `FAKE-ALPHA`/`FAKE-BETA` (its `files`
+/// list stands in for carapace's `ActionFiles` fallback, which is what shadowed
+/// a precise `complete -F` rule in the field). The variable must make the
+/// function answer *and* keep the process from starting at all.
+#[test]
+fn a_skipped_command_runs_its_own_rule_and_never_starts_carapace() {
+    let bin = temp_dir("skip-bin");
+    fake_carapace(&bin, "values", "mycmd");
+    let (mut session, home, work) = session("skip", &path_with(&bin, true));
+
+    // Unexported on purpose: the shell reads its own variables at Tab time, so
+    // a startup-file assignment is enough and `export` is not required.
+    session.line("BAASH_CARAPACE_SKIP=mycmd");
+    session.line("_mycmd() { COMPREPLY=(FUNC-ONE FUNC-TWO); }");
+    session.line("complete -F _mycmd mycmd");
+    let start = session.cursor;
+    // The first Tab only extends to the common prefix; the second opens it.
+    session.send(b"mycmd \t\t");
+    session.expect(b"FUNC-ONE", Duration::from_secs(10));
+    session.drain();
+    assert!(
+        find(&session.output[start..], b"FAKE-ALPHA").is_none(),
+        "carapace's answer must not be shown: {}",
+        String::from_utf8_lossy(&session.output[start..])
+    );
+    // A skipped command must not pay for a process whose answer is discarded.
+    assert!(
+        !bin.join("argv.log").exists(),
+        "carapace must not be started for a skipped command"
+    );
+
+    cleanup(&mut session, &home, &work);
+}
+
+#[test]
+fn a_star_skips_every_command() {
+    let bin = temp_dir("skip-star-bin");
+    fake_carapace(&bin, "values", "mycmd");
+    let (mut session, home, work) = session("skip-star", &path_with(&bin, true));
+
+    session.line("export BAASH_CARAPACE_SKIP='*'");
+    session.line("_mycmd() { COMPREPLY=(FUNC-ONE); }");
+    session.line("complete -F _mycmd mycmd");
+    session.send(b"mycmd \t");
+    session.expect(b"FUNC-ONE", Duration::from_secs(10));
+    assert!(
+        !bin.join("argv.log").exists(),
+        "`*` must keep carapace from starting for any command"
+    );
+
+    cleanup(&mut session, &home, &work);
+}
+
+/// The list is exact: a near miss must not silence carapace.
+#[test]
+fn a_command_the_skip_list_does_not_name_still_uses_carapace() {
+    let bin = temp_dir("skip-other-bin");
+    fake_carapace(&bin, "values", "mycmd");
+    let (mut session, home, work) = session("skip-other", &path_with(&bin, true));
+
+    // `*other` is a name, not a pattern: only a bare `*` is a wildcard.
+    session.line("BAASH_CARAPACE_SKIP='*other mycmd2'");
+    // Carapace answers asynchronously, and a keystroke during the lookup
+    // cancels it, so let the first Tab land before asking for the menu.
+    session.send(b"mycmd \t");
+    session.expect(b"FAKE-", Duration::from_secs(10));
+    session.send(b"\t");
+    session.expect(b"FAKE-ALPHA", Duration::from_secs(10));
+
+    cleanup(&mut session, &home, &work);
+}
+
+/// Both carapace tiers are skipped: the compiled-in tables must not answer
+/// either, or the setting would mean different things in different builds.
+#[cfg(feature = "carapace")]
+#[test]
+fn a_skipped_command_does_not_get_the_static_tables_either() {
+    let empty = temp_dir("skip-table-bin");
+    let (mut session, home, work) = session("skip-table", &path_with(&empty, false));
+
+    session.line("BAASH_CARAPACE_SKIP=git");
+    session.line("_git() { COMPREPLY=(FUNC-ONE); }");
+    session.line("complete -F _git git");
+    let start = session.cursor;
+    session.send(b"git ch\t");
+    session.expect(b"FUNC-ONE", Duration::from_secs(10));
+    session.drain();
+    assert!(
+        find(&session.output[start..], b"checkout").is_none(),
+        "the static table must not answer a skipped command: {}",
+        String::from_utf8_lossy(&session.output[start..])
+    );
 
     cleanup(&mut session, &home, &work);
 }

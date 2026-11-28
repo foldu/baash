@@ -1210,12 +1210,21 @@ values (branches, containers, packages) are not in the tables and stay with
 rather than guessing.
 
 **A `carapace` binary on `PATH` is asked at runtime, and the order is
-`external carapace > static tables > complete -F > the data engine`.** The
-runtime lookup lives in `crates/baash/src/carapace_ext.rs`, not in
-`baash-complete`: it needs `baash-sys` to spawn, and this crate deliberately
-has no process dependency. It is independent of the `carapace` feature —
-the tables may not be compiled in, and the binary is still asked. The command
-is invoked directly, not through carapace's bash integration:
+`external carapace > static tables > complete -F > the data engine`.**
+`BAASH_CARAPACE_SKIP` takes a named command out of both carapace tiers: a
+whitespace-separated list of command names, matched the way the binary is asked
+for them (the basename, without a Windows `.exe`, and case-insensitively there),
+with a bare `*` meaning every command. It is read at Tab time from the shell's
+own variables, so a startup-file line or an unexported assignment both work. The
+escape hatch exists because a non-empty answer is not necessarily a useful one:
+carapace completes a slot it has no spec for with its `ActionFiles` fallback,
+and that file list then shadows the command's own `complete -F` script — a
+bash-completion script completing house-specific recipe arguments is the case
+that found it. The runtime lookup lives in `crates/baash/src/carapace_ext.rs`,
+not in `baash-complete`: it needs `baash-sys` to spawn, and this crate
+deliberately has no process dependency. It is independent of the `carapace`
+feature — the tables may not be compiled in, and the binary is still asked. The
+command is invoked directly, not through carapace's bash integration:
 
 ```text
 carapace <command> export <command> <argument>... <current-prefix>

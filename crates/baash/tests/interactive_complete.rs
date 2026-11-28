@@ -52,6 +52,7 @@ const SCRUBBED: &[&[u8]] = &[
     b"BAASH_BASH_COMPLETION",
     b"BAASH_EMBEDDED_BASH_COMPLETION",
     b"BAASH_NO_BASH_COMPLETION",
+    b"BAASH_CARAPACE_SKIP",
     // readline's setting is read from the test's HOME, never the runner's.
     b"INPUTRC",
     b"LC_ALL",

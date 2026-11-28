@@ -50,6 +50,7 @@ const SCRUBBED: &[&[u8]] = &[
     b"BAASH_BASH_COMPLETION",
     b"BAASH_EMBEDDED_BASH_COMPLETION",
     b"BAASH_NO_BASH_COMPLETION",
+    b"BAASH_CARAPACE_SKIP",
     b"LC_ALL",
     b"NO_COLOR",
     b"PWD",

@@ -45,6 +45,13 @@ alias grep='grep --color=auto'
 # store, not in the profile); an unreadable or absent path is skipped, as are
 # the standard ones on a system that has no bash-completion. Set
 # `BAASH_NO_BASH_COMPLETION=1` to turn all of it off.
+#
+# `BAASH_CARAPACE_SKIP` names commands (whitespace-separated, `*` for every
+# command) whose slots these scripts answer instead of a `carapace` on `PATH`.
+# A carapace spec that has nothing to say for a slot falls back to a plain file
+# list, and that list would otherwise win over a precise `complete -F` script
+# for the same command — the shell cannot tell the fallback from an intended
+# file completion, so it asks here.
 if [[ -z ${BAASH_NO_BASH_COMPLETION-} ]]; then
     for _baash_bash_completion in \
         "${BAASH_BASH_COMPLETION-}" \

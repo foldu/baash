@@ -508,8 +508,13 @@ rediscover):
   array or a timeout all fall through. The precedence is external carapace →
   static tables (only with the `carapace` feature) → `complete -F` → the data
   engine; the binary is found through the shell's own `PATH`, so `PATH=` changes
-  what Tab does. Measured at 20.8 ms for a static answer and 30.7 ms for a
-  dynamic one (`docs/performance.md`), against 0.7 ms when the tables answer.
+  what Tab does. `BAASH_CARAPACE_SKIP` names commands (`*` for all) that stay
+  with the shell's own rules instead, both carapace tiers included; it exists
+  because carapace's `ActionFiles` fallback for a slot it has no spec for used
+  to shadow a precise `complete -F` script for the same command (`just switch
+  <TAB>` listing files instead of hosts is the case that found it). Measured at
+  20.8 ms for a static answer and 30.7 ms for a dynamic one
+  (`docs/performance.md`), against 0.7 ms when the tables answer.
   Not done there: the runtime provider is not consulted for the command word,
   redirects, assignments or substitution bodies, and carapace's `messages` are
   not shown. The NixOS module installs `carapace` by default

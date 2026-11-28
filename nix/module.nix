@@ -151,10 +151,12 @@ in
 
           The shell looks for a `carapace` on its `PATH` and prefers it over its
           own generated tables; without one it falls back to those tables and to
-          the bash-completion library, so this is the whole integration and
-          there is no second switch inside the shell. Installing it here keeps
-          completion working for a user whose `PATH` is the system's rather than
-          one they assembled by hand.
+          the bash-completion library, so this is the whole integration.
+          `BAASH_CARAPACE_SKIP` (a line in `extraConfig` or the user's own
+          config) takes named commands back for their `complete -F` scripts,
+          for a command whose carapace spec only falls back to files. Installing
+          it here keeps completion working for a user whose `PATH` is the
+          system's rather than one they assembled by hand.
         '';
       };
 

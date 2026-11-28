@@ -34,7 +34,10 @@ point rather than a requirement. `--rcfile` and `--norc` override both.
 [bash-completion](https://github.com/scop/bash-completion) is embedded on
 Windows. On Linux it's not shipped, except with the NixOS module. If
 [carapace](https://carapace.sh) is on `PATH`, it will be used for asynchronous
-completions; the NixOS module ships it too.
+completions; the NixOS module ships it too. Carapace answers a slot it has no
+spec for with the same files the shell would offer, which can hide a precise
+`complete -F` script: name that command in `BAASH_CARAPACE_SKIP` (whitespace
+separated, `*` for every command) and the shell's own rules answer it instead.
 
 ### Recommendations
 

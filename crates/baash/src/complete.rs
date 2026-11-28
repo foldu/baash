@@ -253,14 +253,49 @@ impl<'a> ShellCompleter<'a> {
     /// it because a matching `complete` spec short-circuits its providers; the
     /// static table is asked here first, by name, before the function rule is
     /// even looked up.
+    ///
+    /// `BAASH_CARAPACE_SKIP` takes a named command out of both carapace
+    /// sources, so its own rule answers; [`ShellCompleter::skips_carapace`]
+    /// says why that switch exists.
     fn finish(&mut self, line: &[u8], cursor: usize) -> Option<baash_repl::ShellMenu> {
-        if let Some(menu) = self.engine.carapace_menu(line, cursor) {
+        let ctx = self.engine.context(line, cursor.min(line.len()));
+        if !self.skips_carapace(&ctx)
+            && let Some(menu) = self.engine.carapace_menu(line, cursor)
+        {
             return Some(baash_repl::ShellMenu {
                 menu,
                 output: Vec::new(),
             });
         }
         self.rule(line, cursor)
+    }
+
+    /// Whether `BAASH_CARAPACE_SKIP` names the command in `ctx`.
+    ///
+    /// The value is a whitespace-separated list of command names (`*` for
+    /// every command), matched against the name carapace itself would be asked
+    /// about. The variable is read here, not cached at startup, for the same
+    /// reason `PATH` is: an `rc` line, an unexported assignment or a
+    /// `BAASH_CARAPACE_SKIP=just baash` one-off must change what Tab does, in a
+    /// running shell as well as a new one.
+    ///
+    /// The reason it exists is a complete answer that is not a useful one.
+    /// Carapace answers a slot it has no spec for with its `ActionFiles`
+    /// fallback; a command with a precise `complete -F` script (`just`, whose
+    /// recipe arguments come from a house-specific list) then never runs it,
+    /// because precedence stops at the non-empty answer. The shell cannot tell
+    /// that fallback from an intentional file completion, so the user names the
+    /// commands where its own rule wins. Both carapace sources are skipped, not
+    /// just the binary: the static tables are the same product tier, and
+    /// whether they were compiled in must not decide what the setting means.
+    fn skips_carapace(&mut self, ctx: &baash_complete::Ctx) -> bool {
+        let Some(list) = self.shell.state().vars.scalar(b"BAASH_CARAPACE_SKIP") else {
+            return false;
+        };
+        let Some(command) = ctx.command_name.as_deref() else {
+            return false;
+        };
+        carapace_ext::skips(list, &carapace_ext::command_name(command))
     }
 
     /// Run a `complete -F` function, if the slot names one.
@@ -319,6 +354,12 @@ impl<'a> ShellCompleter<'a> {
         }
         let command = ctx.command_name.as_deref()?;
         if command.is_empty() {
+            return None;
+        }
+        // A skipped command must not start a process either: the point of the
+        // setting is that its own rule answers, and a completed answer would
+        // have been thrown away after paying for it.
+        if self.skips_carapace(&ctx) {
             return None;
         }
 
