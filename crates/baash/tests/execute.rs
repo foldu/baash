@@ -1142,6 +1142,15 @@ fn shellopts_and_bashopts_are_derived_from_the_live_options() {
             .split(':')
             .any(|name| name == "promptvars")
     );
+    // `autosuggest` is the line editor's switch, and the interactive shell is
+    // what turns it on: a script never reaches the editor, so its `$BASHOPTS`
+    // must stay the list bash prints rather than grow a baash-only name.
+    assert!(
+        !out("echo $BASHOPTS")
+            .split(':')
+            .any(|name| name == "autosuggest")
+    );
+    assert_eq!(out("shopt -q autosuggest; echo st=$?"), "st=1\n");
     // Both exist for `test -v` and `${x:?}`.
     assert_eq!(
         out("test -v SHELLOPTS && test -v BASHOPTS && echo both"),

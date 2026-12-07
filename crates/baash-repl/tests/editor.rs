@@ -885,6 +885,53 @@ fn escape_dismisses_the_ghost_and_typing_brings_it_back() {
 }
 
 #[test]
+fn turning_autosuggest_off_takes_the_ghost_and_its_accept_keys_away() {
+    let mut history = History::new();
+    history.push(b"echo hello\n");
+    let mut term = FakeTerminal::new(b"");
+    let sink = term.output_handle();
+    let completer = StubCompleter::empty();
+    let config = Config {
+        color: true,
+        history,
+        ..plain_config()
+    };
+    let mut editor =
+        Editor::with_config(&mut term, &completer, &baash_repl::NeverNeedsMore, config);
+    for key in chars("echo h") {
+        editor.step(key).unwrap();
+    }
+    assert!(output_text(&sink).contains("\x1b[2mello\x1b[22m"));
+
+    // The shell owns the switch (`shopt autosuggest`) and hands it over before
+    // the next line. Off means no ghost in the frame, and `Right` — which
+    // accepts it at the end of the line — is a plain movement again rather
+    // than an insert of text that is not on screen.
+    clear_output(&sink);
+    editor.set_auto_suggest(false);
+    editor.step(Key::char('e')).unwrap();
+    assert_eq!(editor.line().buffer(), b"echo he");
+    let frame = output_text(&sink);
+    assert!(
+        !frame.contains("\x1b[2m"),
+        "no ghost while the option is off: {frame:?}"
+    );
+    editor.step(Key::of(Code::Right)).unwrap();
+    assert_eq!(editor.line().buffer(), b"echo he");
+
+    // Back on, the ghost returns for the refined prefix and `Right` takes it.
+    editor.set_auto_suggest(true);
+    clear_output(&sink);
+    editor.step(Key::char('l')).unwrap();
+    assert!(
+        output_text(&sink).contains("\x1b[2mlo\x1b[22m"),
+        "the next frame paints the suggestion again"
+    );
+    editor.step(Key::of(Code::Right)).unwrap();
+    assert_eq!(editor.line().buffer(), b"echo hello");
+}
+
+#[test]
 fn a_whitespace_only_line_has_no_ghost_text() {
     let mut history = History::new();
     history.push(b"echo hello\n");

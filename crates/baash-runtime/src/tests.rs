@@ -177,12 +177,13 @@ fn option_tables_are_separate_but_share_members() {
     let shopt: Vec<&str> = opts.names(OptionKind::Shopt).collect();
 
     assert_eq!(set_o.len(), 27);
-    // 45 bash `shopt` options plus `autopushd`. `histappend` is in the table
-    // and has no effect: the history is a database that always appends, and a
-    // distribution's `.bashrc` sets the option (docs/contracts.md, "Shell
-    // options"). `autopushd` is a baash extension (zsh's `AUTO_PUSHD`) and is
-    // the same kind of exception `strict_nameref` below already is.
-    assert_eq!(shopt.len(), 46);
+    // 45 bash `shopt` options plus `autopushd` and `autosuggest`, the two baash
+    // extensions. `histappend` is in the table and has no effect: the history
+    // is a database that always appends, and a distribution's `.bashrc` sets
+    // the option (docs/contracts.md, "Shell options"). `autopushd` (zsh's
+    // `AUTO_PUSHD`) and `autosuggest` (the editor's ghost text) are the same
+    // kind of exception `strict_nameref` below already is.
+    assert_eq!(shopt.len(), 47);
     assert!(set_o.contains(&"errexit"));
     assert!(set_o.contains(&"pipefail"));
     assert!(!set_o.contains(&"extglob"));
@@ -194,6 +195,11 @@ fn option_tables_are_separate_but_share_members() {
     // bash has no `strict_nameref`; it is the OSH extension the nameref suite
     // drives, and it is off by default.
     assert!(shopt.contains(&"strict_nameref"));
+    // Off in the table though the editor paints it by default: the binary owns
+    // the interactive default, so a script's `$BASHOPTS` does not grow a name
+    // bash never prints.
+    assert!(shopt.contains(&"autosuggest"));
+    assert!(!opts.autosuggest);
 
     assert_eq!(
         ALL_FLAGS.len(),

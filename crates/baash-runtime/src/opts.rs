@@ -396,6 +396,18 @@ option_table! {
     /// `strict_nameref` already carries.
     Autopushd => autopushd, "autopushd", None, [Shopt], true, false, false, &[];
 
+    /// `shopt -s autosuggest`: paint the rest of a matching history entry after
+    /// the cursor while a line is typed (a baash extension; zsh spells the same
+    /// idea in its `AUTOSUGGEST` plugins and fish calls it
+    /// `fish_autosuggestion_enabled`).
+    ///
+    /// Off in the table, unlike the editor's own default: the only reader is
+    /// the interactive line editor, which a script never reaches, so leaving it
+    /// off here keeps `$BASHOPTS` in a non-interactive shell the bash-compatible
+    /// list. The binary turns it on for an interactive shell before the startup
+    /// files run, so a `config.sh` line can turn it back off and stay off.
+    Autosuggest => autosuggest, "autosuggest", None, [Shopt], true, false, false, &[];
+
     /// `shopt -s cdable_vars`: `cd` to a variable's value when it is not a
     /// directory.
     CdableVars => cdable_vars, "cdable_vars", None, [Shopt], true, false, false, &[];

@@ -1,4 +1,5 @@
-//! Interactive prompts and `Ctrl-R` on a real pseudo-terminal.
+//! Interactive prompts, `Ctrl-R` and the history ghost text on a real
+//! pseudo-terminal.
 //!
 //! The prompt is user-visible correctness, so the assertions here are the
 //! bytes a user sees: the rendered `PS1` (with `\u`, `\w` and a command
@@ -795,6 +796,53 @@ fn ctrl_r_opens_the_picker_and_enter_accepts_the_command() {
     session.send(b"exit 0\n");
     session.wait_child();
     let _ = std::fs::remove_dir_all(&home);
+}
+
+/// `shopt -u autosuggest` keeps the history ghost text off the line.
+///
+/// The suggestion is drawn dim, so this asks for colour: `spawn` adds
+/// `NO_COLOR=1`, which would turn the ghost off for a different reason and
+/// make the "no ghost" half pass without the option doing anything.
+#[test]
+fn shopt_u_autosuggest_keeps_the_history_ghost_off() {
+    let home = temp_dir("suggest-home");
+    let work = temp_dir("suggest-work");
+    let mut session =
+        Session::spawn_with(&home, &work, &["--norc", "-i"], &[("PS1", "A> ")], false);
+    session.prompt("A> ");
+    // The option is an interactive default, so a session that never touched it
+    // has the ghost text on.
+    session.line("shopt -q autosuggest && echo on", "A> ");
+    session.expect(b"on\r\n", Duration::from_secs(10));
+    // A recorded line, and a prefix of it: the rest is painted dim.
+    session.line("echo hello", "A> ");
+    session.send(b"echo h");
+    session.expect(b"\x1b[2mello", Duration::from_secs(10));
+    session.send(b"\x15");
+    session.prompt("A> ");
+
+    session.line("shopt -u autosuggest", "A> ");
+    // The frames for these keys arrive before the marker's output, because the
+    // pty is a single stream: by the time `marker` is read, everything painted
+    // for `echo h` is already in `output`.
+    let start = session.cursor;
+    session.send(b"echo h");
+    session.send(b"\x15");
+    session.send(b"echo marker\n");
+    session.expect(b"marker\r\n", Duration::from_secs(10));
+    assert!(
+        !session.output[start..]
+            .windows(b"\x1b[2mello".len())
+            .any(|window| window == b"\x1b[2mello"),
+        "no ghost while the option is off: {:?}",
+        String::from_utf8_lossy(&session.output[start..])
+    );
+    session.prompt("A> ");
+
+    session.send(b"exit 0\n");
+    session.wait_child();
+    let _ = std::fs::remove_dir_all(&home);
+    let _ = std::fs::remove_dir_all(&work);
 }
 
 /// The terminal is asked for bracketed paste while a line is read, and only

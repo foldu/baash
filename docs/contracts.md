@@ -302,7 +302,7 @@ quoting rules itself.
 `baash-lang`/the VM *before* `assign`; the store does not parse numbers.
 
 **Construct `Opts` from the presets** (`Opts::POSIX`, `Opts::BASH`, `Default`).
-It carries 72 flags now; an exhaustive struct literal outside this crate will
+It carries 73 flags now; an exhaustive struct literal outside this crate will
 break on the next flag.
 
 **`Opts::set_flag` is the only write path.** `SHELLOPTS`, `BASHOPTS` and `$-` are
@@ -1903,6 +1903,19 @@ pager whose Tab both advances and inserts is readline's menu-complete, not
 fish's behaviour. One candidate is inserted through `Menu::apply` without
 opening a menu at all. Ghost text comes from history and is accepted with Right
 or End; Esc dismisses it for the current line, and any edit brings it back.
+
+**`shopt autosuggest` is the ghost text's switch, and the editor is told, not
+consulted.** The option is a baash extension in the `shopt` table and is off
+there — a script never reaches the editor, so its `$BASHOPTS` stays the list
+bash prints. The binary turns it on for an interactive shell *before* the
+startup files run (`main.rs`'s `shell()`), which is what lets a `config.sh` say
+`shopt -u autosuggest` and have it stick, and `read_command` hands the value to
+`Editor::set_auto_suggest` before each read, because the editor borrows no shell
+state. Off means no ghost in the frame and nothing for the accept keys to
+insert: `Right`/`End`/`Ctrl-F`/`Ctrl-E` past the end of the line are plain
+movement again. The interactive default is the binary's, not the table's, so
+`shopt -q autosuggest` is 1 in a non-interactive shell and 0 in an interactive
+one — the split `histexpand` has, for the same reason.
 
 The menu is columnar: entries are packed into as many columns as the terminal
 width allows, descriptions start at one column across rows, and a narrow

@@ -10,6 +10,12 @@
 # pipelines never source a startup file — so nothing here can change a script's
 # behaviour, only what you type.
 
+# The line editor paints the rest of a matching history entry after the cursor,
+# dimmed, while a line is typed. `shopt autosuggest` is the switch, and it is on
+# in an interactive shell (a script never reaches the editor). Uncomment this to
+# keep the line to exactly what you typed:
+# shopt -u autosuggest
+
 # `ls` in a terminal: colour the file types, and emit OSC 8 hyperlinks so a
 # path in the listing is clickable. GNU coreutils understands both; the BSD
 # `ls` on macOS and the BSDs has no `--hyperlink` and spells colour `-G`, so

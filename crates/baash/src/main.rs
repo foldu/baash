@@ -701,6 +701,15 @@ fn shell(interactive: bool, flags: &ShellFlags) -> Interp {
         .state()
         .opts
         .set_flag(baash_runtime::Flag::Histexpand, interactive);
+    // The editor's history suggestion is an option so that a user who finds the
+    // ghost text noise has a switch (`shopt -u autosuggest`), and it is on for
+    // an interactive shell only: the table leaves it off, so a script's
+    // `$BASHOPTS` stays bash's list. This runs before the startup files, which
+    // is what lets a `config.sh` line turn it off and have that stick.
+    shell
+        .state()
+        .opts
+        .set_flag(baash_runtime::Flag::Autosuggest, interactive);
     // The one place that knows it is running for a user rather than a test:
     // character widths come from the environment here and nowhere else.
     shell.detect_locale();
@@ -1592,6 +1601,11 @@ fn read_command(
     engine: &baash_complete::CompletionEngine,
 ) -> std::io::Result<NextCommand> {
     loop {
+        // The editor owns the ghost text but not the option that decides it,
+        // and it cannot read shell state, so the switch is handed over per
+        // line. This is also the right moment for `shopt -u autosuggest` to
+        // take effect: the next prompt is painted without the suggestion.
+        editor.set_auto_suggest(shell.state().opts.autosuggest);
         // The `complete -F` seam: a rule whose source is a shell function runs
         // it here, with the interpreter, while the editor owns the terminal.
         let bytes = {

@@ -467,6 +467,24 @@ impl<'a> Editor<'a> {
         self.dirty = true;
     }
 
+    /// Turn the history ghost text on or off.
+    ///
+    /// The shell owns the decision (`shopt autosuggest`) and the editor cannot
+    /// read shell state, so the loop hands it over before each line. That is
+    /// also the moment the switch has to take effect: a `shopt -u autosuggest`
+    /// typed at one prompt must not paint a suggestion at the next. Turning it
+    /// off takes the ghost off the line being edited too — the next frame is
+    /// painted without it, and the accept keys (`Right`, `End`, `Ctrl-F`,
+    /// `Ctrl-E` past the end of the line) insert nothing, because `suggestion`
+    /// is what they ask.
+    pub fn set_auto_suggest(&mut self, on: bool) {
+        if self.auto_suggest == on {
+            return;
+        }
+        self.auto_suggest = on;
+        self.dirty = true;
+    }
+
     /// Bytes to write once, immediately before the next line's prompt.
     ///
     /// For protocol announcements that are not part of the prompt and have no

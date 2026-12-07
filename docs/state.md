@@ -289,7 +289,8 @@ delegates everything else: line editing to `baash-repl`, execution to the
     exists, history contributes words rather than whole lines. Ghost text
     offers the newest continuation of the line and is accepted with
     Right/End, dismissed with Esc for the current line (typing brings it
-    back);
+    back); `shopt -u autosuggest` turns the ghost text off for good, in
+    `config.sh` or at the prompt;
 * **history as a shell feature**: one ring shared by the editor and the
   `history` built-in (`baash-history`), backed by an embedded SQLite database;
   `history [n]`, `-c` and `-d`; `Up`/`Down` navigation and ghost text. Numbers
