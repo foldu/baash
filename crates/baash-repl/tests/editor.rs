@@ -975,6 +975,44 @@ fn tab_with_a_ghost_showing_completes_the_candidate_not_the_ghost() {
 }
 
 #[test]
+fn tab_does_not_fall_back_to_the_ghost_when_nothing_completes() {
+    // The dangerous shape: the ghost is the only thing on screen after the
+    // cursor, and the completer has no answer at all. Tab must ring the bell
+    // and leave the line as typed — a fallback to the ghost would be Tab
+    // accepting it. Right is the contrast, and still accepts.
+    let mut history = History::new();
+    history.push(b"cd sure-thing\n");
+    let mut term = FakeTerminal::new(b"");
+    let sink = term.output_handle();
+    let completer = StubCompleter::empty();
+    let config = Config {
+        color: true,
+        history,
+        ..plain_config()
+    };
+    let mut editor =
+        Editor::with_config(&mut term, &completer, &baash_repl::NeverNeedsMore, config);
+    for key in chars("cd su") {
+        editor.step(key).unwrap();
+    }
+    assert!(output_text(&sink).contains("\x1b[2mre-thing\x1b[22m"));
+
+    clear_output(&sink);
+    editor.step(Key::of(Code::Tab)).unwrap();
+    assert_eq!(editor.line().buffer(), b"cd su", "Tab changed nothing");
+    assert!(
+        output_text(&sink).contains('\u{7}'),
+        "the no-candidates answer is the bell: {:?}",
+        output_text(&sink)
+    );
+
+    // A movement key is what accepts the ghost, which is the rule Tab must not
+    // have joined.
+    editor.step(Key::of(Code::Right)).unwrap();
+    assert_eq!(editor.line().buffer(), b"cd sure-thing");
+}
+
+#[test]
 fn a_whitespace_only_line_has_no_ghost_text() {
     let mut history = History::new();
     history.push(b"echo hello\n");

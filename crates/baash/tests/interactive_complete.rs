@@ -650,6 +650,39 @@ fn tab_completes_the_directory_while_the_ghost_is_showing() {
     cleanup(&mut session, &home, &work);
 }
 
+/// With nothing to complete, Tab rings the bell and never falls back to the
+/// ghost.
+///
+/// This is the shape where a fallback would hide: `sure-thing` names nothing on
+/// disk, so the completer has no answer at all and the ghost is the only text
+/// after the cursor. Tab must leave the line as typed; the byte typed after it
+/// proves the buffer never grew by the ghost's text.
+#[test]
+fn tab_with_nothing_to_complete_does_not_accept_the_ghost() {
+    let (mut session, home, work) = session("ghost-nocandidate");
+    session.line("cd sure-thing");
+
+    session.send(b"cd su");
+    session.expect(b"\x1b[2mre-thing", Duration::from_secs(10));
+    let start = session.cursor;
+    session.send(b"\t");
+    // The bell is the completer's "no candidates" answer, so Tab ran and found
+    // nothing.
+    session.expect(b"\x07", Duration::from_secs(10));
+    // Typing on top shows what the buffer holds: what was typed, not the ghost.
+    session.send(b"x");
+    session.expect(b"cd sux", Duration::from_secs(10));
+    assert!(
+        !session.output[start..]
+            .windows(b"sure-thing".len())
+            .any(|window| window == b"sure-thing"),
+        "the ghost reached the line: {:?}",
+        String::from_utf8_lossy(&session.output[start..])
+    );
+    session.send(b"\x15"); // Ctrl-U: clear the line for `exit`
+    cleanup(&mut session, &home, &work);
+}
+
 /// `./` at the prompt completes commands, not files: only entries that could
 /// be executed (and directories, to reach a command below them) are offered.
 #[test]

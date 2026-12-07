@@ -1920,12 +1920,14 @@ one — the split `histexpand` has, for the same reason.
 **Tab is the completer's move and never an accept, ghost or not.** The ghost is
 painted after the cursor and the accept keys read it; `Tab` reads the completer,
 so `cd su<Tab>` with `re-thing` showing completes the directory (`cd sub/`) and
-splices nothing from history. The completed line usually stops being a prefix of
-the history entry, which is why the ghost vanishes with it; when it still is one
-(a completed file whose name the entry continues), the frame shows a *new*
-suggestion for the new line, which is a hint, not an insertion.
-`tests/interactive_complete.rs` pins the product path and
-`baash-repl`'s editor tests pin the rule.
+splices nothing from history. When the completer has nothing at all — the ghost
+is then the only text after the cursor — Tab rings the bell and leaves the line
+as typed: falling back to the ghost would make Tab an accept key after all.
+The completed line usually stops being a prefix of the history entry, which is
+why the ghost vanishes with it; when it still is one (a completed file whose
+name the entry continues), the frame shows a *new* suggestion for the new line,
+which is a hint, not an insertion. `tests/interactive_complete.rs` pins the
+product path and `baash-repl`'s editor tests pin the rule.
 
 The menu is columnar: entries are packed into as many columns as the terminal
 width allows, descriptions start at one column across rows, and a narrow

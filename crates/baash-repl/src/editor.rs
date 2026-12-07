@@ -1053,6 +1053,11 @@ impl<'a> Editor<'a> {
             }
             (Code::Paste(bytes), _) => self.insert_paste(&bytes),
             (Code::Enter, Modifiers::NONE) => return Ok(Flow::Submit),
+            // The completer's key, and deliberately never an accept key: the
+            // ghost text is taken by moving past the end of the line (Right,
+            // End) or by their readline spellings, so a Tab that finds no
+            // candidates rings the bell and leaves the ghost where it was.
+            // Falling back to the ghost here would make Tab accept it.
             (Code::Tab, Modifiers::NONE) => self.complete_with(shell)?,
             // Shift-Tab is the menu's backward step; on the line it is not a
             // gesture.

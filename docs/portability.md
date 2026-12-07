@@ -747,6 +747,11 @@ argument, where the ghost showed the whole rest of the recorded line.
 prompt, and `Tab` still completed the directory; the same setting is off in a
 non-interactive shell, so `$BASHOPTS` there is unchanged.
 
+In an empty directory, where the completer has nothing at all and the ghost is
+the only text after the cursor, `Tab` left the line as typed (`cd su`, ghost
+still dim) — the bell and no insertion. That is the shape a "Tab accepts the
+ghost" bug would show up in, and it does not.
+
 ### Console handles, `Ctrl-C` and `$( … )` (2026-11-12)
 
 Three symptoms, one part of the console boundary, found in the same session on
