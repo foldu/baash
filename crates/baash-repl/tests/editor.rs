@@ -932,6 +932,49 @@ fn turning_autosuggest_off_takes_the_ghost_and_its_accept_keys_away() {
 }
 
 #[test]
+fn tab_with_a_ghost_showing_completes_the_candidate_not_the_ghost() {
+    // The ghost offers the rest of a recorded `cd`, and the completer offers a
+    // directory-ish word. Tab is the completer's move: the text after the
+    // cursor is not something a completer can answer with, so it must not be
+    // spliced into the line even though it is what the frame shows.
+    let mut history = History::new();
+    history.push(b"cd sure-thing\n");
+    let mut term = FakeTerminal::new(b"");
+    let sink = term.output_handle();
+    let completer = StubCompleter::words(&["sub"]);
+    let config = Config {
+        color: true,
+        history,
+        ..plain_config()
+    };
+    let mut editor =
+        Editor::with_config(&mut term, &completer, &baash_repl::NeverNeedsMore, config);
+    for key in chars("cd su") {
+        editor.step(key).unwrap();
+    }
+    assert!(
+        output_text(&sink).contains("\x1b[2mre-thing\x1b[22m"),
+        "the ghost is painted before Tab: {:?}",
+        output_text(&sink)
+    );
+
+    clear_output(&sink);
+    editor.step(Key::of(Code::Tab)).unwrap();
+    assert_eq!(
+        editor.line().buffer(),
+        b"cd sub ",
+        "Tab inserted the completer's candidate"
+    );
+    // The frame no longer carries the ghost's text: it does not continue the
+    // completed line, and Tab never accepted it.
+    assert!(
+        !output_text(&sink).contains("sure-thing"),
+        "the ghost was not spliced in: {:?}",
+        output_text(&sink)
+    );
+}
+
+#[test]
 fn a_whitespace_only_line_has_no_ghost_text() {
     let mut history = History::new();
     history.push(b"echo hello\n");

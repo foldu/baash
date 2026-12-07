@@ -608,6 +608,48 @@ fn directory_completion_stops_at_the_directory() {
     cleanup(&mut session, &home, &work);
 }
 
+/// With the history ghost text showing, Tab still completes the directory.
+///
+/// The ghost is a recorded `cd` line painted after the cursor, and Tab is the
+/// completer's move, not an accept key. `sure-thing` exists nowhere on disk, so
+/// nothing the completer can answer with could produce the ghost's text: if it
+/// reached the line, it came from the ghost. The completed directory is then
+/// entered, so the assertion covers what runs as well as what is painted.
+#[test]
+fn tab_completes_the_directory_while_the_ghost_is_showing() {
+    let (mut session, home, work) = session("ghost-tab");
+    std::fs::create_dir(work.join("sub")).expect("create subdirectory");
+    // The line the ghost continues; the `cd` itself fails, and the diagnostic
+    // it prints is why the absence check below starts at a cursor.
+    session.line("cd sure-thing");
+
+    session.send(b"cd su");
+    session.expect(b"\x1b[2mre-thing", Duration::from_secs(10));
+    let start = session.cursor;
+    session.send(b"\t");
+    // The directory, with the `/` a directory completion adds; the ghost's own
+    // text would have been the rest of `sure-thing`.
+    session.expect(b"cd sub/", Duration::from_secs(10));
+    assert!(
+        !session.output[start..]
+            .windows(b"sure-thing".len())
+            .any(|window| window == b"sure-thing"),
+        "Tab spliced the ghost text into the line: {:?}",
+        String::from_utf8_lossy(&session.output[start..])
+    );
+
+    // And it is a directory, not a string on the line: Enter enters it.
+    use std::os::unix::ffi::OsStrExt;
+    session.send(b"\n");
+    session.send(b"pwd\n");
+    session.expect(
+        work.join("sub").as_os_str().as_bytes(),
+        Duration::from_secs(10),
+    );
+    session.prompt();
+    cleanup(&mut session, &home, &work);
+}
+
 /// `./` at the prompt completes commands, not files: only entries that could
 /// be executed (and directories, to reach a command below them) are offered.
 #[test]

@@ -734,6 +734,19 @@ Two bugs came out of that first run, both invisible under Wine:
   is a console.
 * Command lookup found nothing, for five reasons recorded in the next section.
 
+**Re-verified on the guest** (2026-12-07) with Windows Terminal as the console
+host, the exe from the release build, `PS1='B> '`, `BAASH_HISTORY_DB` empty and
+keystrokes injected through QMP. What was seen: the prompt, a failing
+`cd sure-thing` with its diagnostic, and the history ghost text painted dim
+after `cd su`. `Tab` at that point completed the directory — `cd sub/`, with
+the `/` the completion adds — and the ghost text (`re-thing`) never reached
+the line: Tab is the completer's key, and the ghost's accept keys are
+`Right`/`End`/`Ctrl-F`/`Ctrl-E`. The same held for `cd <Tab>` with a blank
+argument, where the ghost showed the whole rest of the recorded line.
+`shopt -u autosuggest` (typed at the prompt) removed the ghost at the next
+prompt, and `Tab` still completed the directory; the same setting is off in a
+non-interactive shell, so `$BASHOPTS` there is unchanged.
+
 ### Console handles, `Ctrl-C` and `$( … )` (2026-11-12)
 
 Three symptoms, one part of the console boundary, found in the same session on
